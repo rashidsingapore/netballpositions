@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Netball Position Visualizer</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f0f2f5;
+      padding: 20px;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 500px;
+      margin: 0 auto;
+      text-align: center;
+    }
+
+    h1 {
+      font-size: 1.6rem;
+      color: #1a1a2e;
+      margin-bottom: 4px;
+    }
+
+    .subtitle {
+      color: #666;
+      font-size: 0.95rem;
+      margin-bottom: 16px;
+    }
+
+    .buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      margin-bottom: 20px;
+    }
+
+    .buttons button {
+      padding: 8px 14px;
+      border: 2px solid transparent;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.85rem;
+      color: #fff;
+      transition: all 0.2s;
+      line-height: 1.3;
+    }
+
+    .buttons button:hover {
+      transform: scale(1.05);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+
+    .buttons button.active {
+      transform: scale(1.08);
+      box-shadow: 0 3px 12px rgba(0,0,0,0.3);
+      border-color: #333;
+    }
+
+    .buttons button small {
+      display: block;
+      font-weight: 400;
+      font-size: 0.7rem;
+      opacity: 0.9;
+    }
+
+    .court {
+      width: 90%;
+      max-width: 400px;
+      margin: 0 auto;
+      aspect-ratio: 1 / 1.8;
+      border: 3px solid #333;
+      display: flex;
+      flex-direction: column;
+      background: #e8f5e9;
+      border-radius: 4px;
+    }
+
+    .third {
+      flex: 1;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.3s ease;
+    }
+
+    .third + .third {
+      border-top: 2px solid #333;
+    }
+
+    .zone-label {
+      color: #555;
+      font-size: 0.8rem;
+      font-weight: 500;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .goal-circle {
+      position: absolute;
+      width: 55%;
+      aspect-ratio: 2 / 1;
+      left: 50%;
+      transform: translateX(-50%);
+      border: 2px solid #333;
+      transition: background-color 0.3s ease;
+      background-color: #e8f5e9;
+      z-index: 0;
+    }
+
+    .goal-circle.top {
+      top: -1px;
+      border-radius: 0 0 50% 50%;
+      border-top: none;
+    }
+
+    .goal-circle.bottom {
+      bottom: -1px;
+      border-radius: 50% 50% 0 0;
+      border-bottom: none;
+    }
+
+    .centre-circle {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      border: 2px solid #333;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    .position-info {
+      margin-top: 16px;
+      padding: 12px;
+      border-radius: 8px;
+      background: #fff;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+      min-height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #666;
+      font-size: 0.9rem;
+    }
+
+    .position-info.active-info {
+      color: #1a1a2e;
+      font-weight: 500;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Netball Position Visualizer</h1>
+    <p class="subtitle">Click a position to see where they can play</p>
+
+    <div class="buttons">
+      <button data-position="GK" style="background:#e74c3c">GK<small>Goalkeeper</small></button>
+      <button data-position="GD" style="background:#e67e22">GD<small>Goal Defence</small></button>
+      <button data-position="WD" style="background:#f39c12">WD<small>Wing Defence</small></button>
+      <button data-position="C" style="background:#27ae60">C<small>Centre</small></button>
+      <button data-position="WA" style="background:#3498db">WA<small>Wing Attack</small></button>
+      <button data-position="GA" style="background:#8e44ad">GA<small>Goal Attack</small></button>
+      <button data-position="GS" style="background:#e91e8c">GS<small>Goal Shooter</small></button>
+    </div>
+
+    <div class="court">
+      <div class="third" data-zone="def-third">
+        <div class="goal-circle top" data-zone="def-circle"></div>
+        <span class="zone-label">Defensive Third</span>
+      </div>
+      <div class="third" data-zone="centre">
+        <div class="centre-circle"></div>
+        <span class="zone-label">Centre Third</span>
+      </div>
+      <div class="third" data-zone="att-third">
+        <div class="goal-circle bottom" data-zone="att-circle"></div>
+        <span class="zone-label">Attacking Third</span>
+      </div>
+    </div>
+
+    <div class="position-info" id="info">
+      Select a position above
+    </div>
+  </div>
+
+  <script>
+    const POSITIONS = {
+      GK:  { zones: ['def-third', 'def-circle'], name: 'Goalkeeper', desc: 'Defends the goal. Restricted to the defensive third including the goal circle.' },
+      GD:  { zones: ['def-third', 'def-circle', 'centre'], name: 'Goal Defence', desc: 'Defends the goal and supports in midcourt. Can play in the defensive third (including goal circle) and centre third.' },
+      WD:  { zones: ['def-third', 'centre'], name: 'Wing Defence', desc: 'Defends the wing and transitions play. Can play in the defensive third (excluding goal circle) and centre third.' },
+      C:   { zones: ['def-third', 'centre', 'att-third'], name: 'Centre', desc: 'Links attack and defence. Can play in all three thirds but cannot enter either goal circle.' },
+      WA:  { zones: ['centre', 'att-third'], name: 'Wing Attack', desc: 'Feeds the ball into the shooters. Can play in the centre third and attacking third (excluding goal circle).' },
+      GA:  { zones: ['centre', 'att-third', 'att-circle'], name: 'Goal Attack', desc: 'Shoots and creates scoring opportunities. Can play in the centre third and attacking third (including goal circle).' },
+      GS:  { zones: ['att-third', 'att-circle'], name: 'Goal Shooter', desc: 'Primary shooter. Restricted to the attacking third including the goal circle.' },
+    };
+
+    const COLORS = {
+      GK: 'rgba(231, 76, 60, 0.35)',
+      GD: 'rgba(230, 126, 34, 0.35)',
+      WD: 'rgba(243, 156, 18, 0.35)',
+      C:  'rgba(39, 174, 96, 0.35)',
+      WA: 'rgba(52, 152, 219, 0.35)',
+      GA: 'rgba(142, 68, 173, 0.35)',
+      GS: 'rgba(233, 30, 140, 0.35)',
+    };
+
+    const COURT_COLOR = '#e8f5e9';
+    const buttons = document.querySelectorAll('button[data-position]');
+    const zones = document.querySelectorAll('[data-zone]');
+    const info = document.getElementById('info');
+    let activePosition = null;
+
+    function clearHighlights() {
+      zones.forEach(zone => {
+        const isCircle = zone.classList.contains('goal-circle');
+        zone.style.backgroundColor = isCircle ? COURT_COLOR : '';
+      });
+    }
+
+    function highlight(position) {
+      const { zones: allowed } = POSITIONS[position];
+      const color = COLORS[position];
+
+      zones.forEach(zone => {
+        const zoneId = zone.dataset.zone;
+        const isCircle = zone.classList.contains('goal-circle');
+
+        if (allowed.includes(zoneId)) {
+          zone.style.backgroundColor = color;
+        } else {
+          zone.style.backgroundColor = isCircle ? COURT_COLOR : '';
+        }
+      });
+    }
+
+    buttons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const pos = btn.dataset.position;
+
+        if (activePosition === pos) {
+          activePosition = null;
+          btn.classList.remove('active');
+          clearHighlights();
+          info.textContent = 'Select a position above';
+          info.classList.remove('active-info');
+          return;
+        }
+
+        activePosition = pos;
+        buttons.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        highlight(pos);
+
+        const { name, desc } = POSITIONS[pos];
+        info.textContent = desc;
+        info.classList.add('active-info');
+      });
+    });
+  </script>
+</body>
+</html>
